@@ -1,0 +1,13 @@
+{
+    "windows":  {
+                    "version":  "1.14.4",
+                    "url":  "https://github.com/GuigaToledo/brainstorm-telepatia/releases/download/v1.14.4/BrainstormTelepatia-Setup.exe",
+                    "sha256":  "17872c1b1fb2aae84111dab906e7a7b7c835cb5de4d66b27d899de04fc8cc37a"
+                },
+    "android":  {
+                    "code":  37,
+                    "url":  "https://github.com/GuigaToledo/brainstorm-telepatia/releases/download/v1.14.4/BrainstormTelepatia.apk",
+                    "sha256":  "54eb9e8600265282837bddfdf2a8326db144533f03278801e546aacdd6739b6f"
+                },
+    "web":  "452621db5a9b"
+}
