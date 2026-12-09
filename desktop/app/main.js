@@ -332,7 +332,7 @@ function createWindow() {
   });
 
   const web = win.webContents;
-  web.setUserAgent(`${web.getUserAgent()} BrainstormTelepatiaDesktop/1.14.4`);
+  web.setUserAgent(`${web.getUserAgent()} BrainstormTelepatiaDesktop/1.14.5`);
   web.setWindowOpenHandler(({ url }) => {
     if (url.startsWith(GOOGLE_LOGIN)) startLogin(url);
     else if (url === `${APP_URL}#expandir`) exitMini();
