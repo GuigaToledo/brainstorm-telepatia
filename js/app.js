@@ -51,6 +51,7 @@
   let resumeStart = 0;     // desde quando a mesa estava em chamada
   const audios = new Map();   // id do participante -> <audio>
   const tiles = new Map();    // id -> elemento do quadro
+  const watching = new Set(); // participantes cuja transmissão de tela eu abri
   const rows = new Map();     // id -> linha na lista
 
   // ---------- utilidades ----------
@@ -677,6 +678,7 @@
     audios.forEach((a, id) => { a.srcObject = null; mic.dropVoice(id); });
     audios.clear();
     tiles.clear();
+    watching.clear();
     rows.clear();
     $('grid').replaceChildren();
     $('members').replaceChildren();
@@ -742,22 +744,54 @@
 
   function syncAudio(peer) {
     playTrack(peer.id, room.voiceOf(peer).track);
-    if (peer.state.screen) playTrack(peer.id + SCREEN, peer.screenAudio);
+    const key = peer.id + SCREEN;
+    if (peer.state.screen && watching.has(peer.id)) playTrack(key, peer.screenAudio);
+    else if (audios.has(key)) { audios.get(key).srcObject = null; audios.delete(key); mic.dropVoice(key); }
     if (peer.state.app && peer.connection === 'connected') playTrack(peer.id + MUSIC, peer.app);
     applyVolume(peer);
   }
+  // A transmissão de um amigo chega fechada: só abre quando eu clico em "Assistir".
+  function setWatching(peerId, on) {
+    if (on) { watching.add(peerId); focusedTile = peerId + SCREEN; }
+    else {
+      watching.delete(peerId);
+      if (focusedTile === peerId + SCREEN) focusedTile = null;
+      if (solo === peerId + SCREEN) solo = null;
+    }
+    render();
+  }
+
+  function watchButton(tile, peerId, open) {
+    let button = tile.querySelector('.watch');
+    if (!button) {
+      button = el('button', 'watch');
+      button.type = 'button';
+      button.addEventListener('click', (e) => { e.stopPropagation(); setWatching(peerId, !watching.has(peerId)); });
+      button.addEventListener('dblclick', (e) => e.stopPropagation());
+      tile.appendChild(button);
+    }
+    button.textContent = open ? '✕ Parar de assistir' : '▶ Assistir transmissão';
+  }
+
   function paintScreen(id, name, track, mine) {
     let tile = tiles.get(id);
     if (!tile) {
       tile = makeTile(id);
-      tile.classList.add('screen', 'has-video');
+      tile.classList.add('screen');
       if (mine) tile.classList.add('me');
-      else focusedTile = id; // tela de um amigo abre em destaque
     }
+    const peerId = id.slice(0, -SCREEN.length);
+    const open = mine || watching.has(peerId);
+    tile.classList.toggle('has-video', open);
+    tile.classList.toggle('closed', !open);
+    if (!mine) watchButton(tile, peerId, open);
     const video = tile.querySelector('video');
     const current = video.srcObject && video.srcObject.getVideoTracks()[0];
-    if (current !== track) video.srcObject = new MediaStream([track]);
-    if (video.paused) video.play().catch(() => {});
+    if (!open) video.srcObject = null;
+    else {
+      if (current !== track) video.srcObject = new MediaStream([track]);
+      if (video.paused) video.play().catch(() => {});
+    }
     tile.classList.toggle('big', focusedTile === id);
     if (!mine) {
       let box = tile.querySelector('.screen-vol');
@@ -786,9 +820,9 @@
         box.lastChild.textContent = range.value + '%';
       }
     }
-    const peer = !mine && room.peers.get(id.slice(0, -SCREEN.length));
+    const peer = !mine && room.peers.get(peerId);
     const low = peer && peer.asked && peer.asked.s ? ' · qualidade reduzida (lag)' : '';
-    tile.querySelector('.tag').textContent = mine ? 'Sua tela' : `Tela de ${name}${low}`;
+    tile.querySelector('.tag').textContent = mine ? 'Sua tela' : open ? `Tela de ${name}${low}` : `${name} está transmitindo`;
   }
   function makeTile(id) {
     const tile = el('div', id === 'me' ? 'tile me' : 'tile');
@@ -959,7 +993,7 @@
     const screenId = id + SCREEN;
     const screenTile = tiles.get(screenId);
     const own = tiles.get(id);
-    const show = !!(screenTile && track);
+    const show = !!(screenTile && track && !screenTile.classList.contains('closed'));
     if (own) own.classList.toggle('merged', show);
     let pip = screenTile && screenTile.querySelector('.cam-pip');
     if (!show) { if (pip) pip.remove(); return; }
@@ -1034,6 +1068,8 @@
         ids.add(peer.id + MUSIC);
         paintMusic(peer.id + MUSIC, peer.name, false);
       }
+      if (!peer.state.screen) watching.delete(peer.id); // a próxima transmissão chega fechada
+      room.watchScreen(peer.id, watching.has(peer.id));
       if (peer.state.screen && peer.screen) {
         ids.add(peer.id + SCREEN);
         paintScreen(peer.id + SCREEN, peer.name, peer.screen, false);
@@ -1063,7 +1099,7 @@
     $('grid').style.setProperty('--cols-narrow', n > 3 ? 2 : 1);
     $('alone').hidden = room.peers.size > 0;
     $('grid').classList.toggle('has-others', room.peers.size > 0);
-    $('grid').classList.toggle('has-screen', !!$('grid').querySelector('.tile.screen:not(.me)'));
+    $('grid').classList.toggle('has-screen', !!$('grid').querySelector('.tile.screen:not(.me):not(.closed)'));
     paintTheater();
     layout();
   }
@@ -1071,7 +1107,7 @@
   // Com o chat aberto e alguma imagem na mesa, os vídeos ficam ao lado da conversa.
   function layout() {
     const chatting = !!T.chatUi.channel;
-    const split = !!room && chatting && (theater || !!$('grid').querySelector('.tile.has-video'));
+    const split = !!room && chatting && (theater || !!$('grid').querySelector('.tile.has-video, .tile.closed'));
     // Na tela cheia o chat fica ao lado enquanto estiver aberto.
     document.body.classList.toggle('theater-chat', theater && chatting);
     $('theater-chat').classList.toggle('active', chatting);

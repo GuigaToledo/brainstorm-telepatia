@@ -386,7 +386,7 @@
           const data = JSON.parse(e.data);
           if (data.want) {
             const level = (v) => Math.max(0, Math.min(3, Math.floor(Number(v) || 0)));
-            peer.want = { v: level(data.want.v), s: level(data.want.s), h: Math.max(0, Number(data.want.h) || 0) };
+            peer.want = { v: level(data.want.v), s: level(data.want.s), h: Math.max(0, Number(data.want.h) || 0), off: !!data.want.off };
             this._applyBitrates();
           }
           // Vale o início mais antigo: quem chega depois vê o tempo desde o começo.
@@ -577,8 +577,16 @@
       peer.asked = levels;
       if (peer.channel && peer.channel.readyState === 'open') {
         const small = this.mobile ? (this.peers.size > 1 ? 360 : 480) : 0;
-        peer.channel.send(JSON.stringify({ want: { ...levels, h: small } }));
+        peer.channel.send(JSON.stringify({ want: { ...levels, h: small, off: peer.watchScreen ? 0 : 1 } }));
       }
+    }
+
+    // Só peço o vídeo da tela de alguém enquanto estou assistindo.
+    watchScreen(id, on) {
+      const peer = this.peers.get(id);
+      if (!peer || !!peer.watchScreen === !!on) return;
+      peer.watchScreen = !!on;
+      this._ask(peer, peer.asked || { v: 0, s: 0 });
     }
 
     _measure() {
@@ -800,6 +808,7 @@
         const shot = height(this.screenTrack);
         const fit = shot ? Math.max(1, shot / screen.height) : 1;
         set(p.screenSender, {
+          active: !want.off, // quem não está assistindo não recebe o vídeo
           maxBitrate: Math.round((screen.bitrate / share) * Q.VIDEO_RATE[want.s]),
           scaleResolutionDownBy: fit * Q.VIDEO_SCALE[want.s],
           maxFramerate: Math.min(screen.fps, [60, 30, 15, 8][want.s]),

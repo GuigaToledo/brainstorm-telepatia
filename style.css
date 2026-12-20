@@ -477,3 +477,11 @@ body.theater.theater-chat #theater-bar { left: calc((100% - clamp(280px, 30vw, 3
 @media (max-width: 900px) {
   body.theater.theater-chat #theater-bar { left: 50%; top: 8px; bottom: auto; }
 }
+
+/* Transmissão de um amigo: abrir e fechar */
+.tile .watch { position: absolute; z-index: 3; left: 8px; top: 8px; border: 0; border-radius: 8px; background: #000c; color: #fff; padding: 6px 10px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.tile.closed .watch { left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--accent); color: var(--accent-ink); padding: 10px 16px; font-size: 14px; white-space: nowrap; }
+.tile.closed .avatar, .tile.closed .tile-full, .tile.closed .screen-vol { display: none; }
+body.mini .tile .watch, body.mini #grid .tile.closed { display: none; }
+body.theater.idle .tile.has-video .watch { opacity: 0; pointer-events: none; }
+#main.split #grid .tile.closed { display: grid; }
