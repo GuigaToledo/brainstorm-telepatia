@@ -113,7 +113,17 @@
       const channels = (await dbRun('channels', 'readonly', byRoom)) || [];
       channels.forEach((c) => this.channels.set(c.id, { id: c.id, at: c.at }));
       const messages = (await dbRun('messages', 'readonly', byRoom)) || [];
-      messages.forEach((m) => { const msg = clean(m); if (msg) this.messages.set(msg.id, msg); });
+      // Hora no futuro (relógio adiantado de alguém) prenderia a mensagem no fim para sempre: acerta e grava.
+      const now = Date.now();
+      messages.sort((a, b) => a.at - b.at).forEach((m, i) => {
+        const msg = clean(m);
+        if (!msg) return;
+        if (m.at > now) {
+          msg.at = now - (messages.length - i);
+          dbRun('messages', 'readwrite', (s) => s.put({ room: this.room, ...msg }));
+        }
+        this.messages.set(msg.id, msg);
+      });
       this.events.onChange();
     }
 
@@ -121,6 +131,13 @@
       return Array.from(this.messages.values())
         .filter((m) => m.channel === channel && !m.deleted)
         .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+    }
+
+    // Mensagem nova sempre abaixo de tudo o que já está aqui, mesmo com relógios diferentes entre os aparelhos.
+    _nextAt() {
+      let last = 0;
+      this.messages.forEach((m) => { if (m.at > last) last = m.at; });
+      return Math.max(Date.now(), last + 1);
     }
 
     addChannel(name, share = true) {
@@ -169,6 +186,7 @@
       }
       const ok = clean(msg);
       if (!ok) return;
+      ok.at = this._nextAt(); // depois do clean, que limita a hora pelo relógio deste aparelho
       this._store(ok);
       this._broadcast({ t: 'msg', msg: ok });
       this.events.onMessage(ok, true);
@@ -277,7 +295,10 @@
         let changed = false;
         list.slice(0, 50).forEach((item) => {
           const msg = clean(item);
-          if (!msg || !this._store(msg)) return;
+          if (!msg) return;
+          // Ao vivo vale a ordem de chegada; no histórico, a hora original (nunca no futuro).
+          if (!this.messages.has(msg.id)) msg.at = data.t === 'msg' ? this._nextAt() : Math.min(msg.at, Date.now());
+          if (!this._store(msg)) return;
           changed = true;
           // Repassa a quem talvez não tenha ligação direta com o autor.
           if (data.t === 'msg') this.peers.forEach((_, id) => { if (id !== peerId) this.sendTo(id, { t: 'msg', msg }); });
