@@ -236,7 +236,7 @@ body.mini .call-clock { display: none; }
 body.mini .tile-full { display: none; }
 #theater-bar { display: none; }
 body.theater #app { display: flex; }
-body.theater #rail, body.theater #sidebar, body.theater #controls, body.theater #alone, body.theater #chat { display: none; }
+body.theater #rail, body.theater #sidebar, body.theater #controls, body.theater #alone, body.theater:not(.theater-chat) #chat { display: none; }
 body.theater #music { position: fixed; left: -9999px; }
 body.theater #main { flex: 1; background: #000; }
 body.theater #grid, body.theater #grid.focused { grid-template-columns: repeat(var(--cols-full, 1), minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); gap: 4px; padding: 4px; }
@@ -469,3 +469,11 @@ body.mini #grid.has-screen.focused .tile.screen:not(.me) { display: grid; }
 .tile .cam-pip.speaking { border-color: var(--ok); }
 .tile .cam-pip video { object-fit: cover; }
 .tile .cam-pip.mirror video { transform: scaleX(-1); }
+
+/* Chat ao lado na tela cheia */
+#theater-chat.active { background: var(--accent); color: var(--accent-ink); }
+body.theater #chat { background: var(--main); }
+body.theater.theater-chat #theater-bar { left: calc((100% - clamp(280px, 30vw, 380px)) / 2); }
+@media (max-width: 900px) {
+  body.theater.theater-chat #theater-bar { left: 50%; top: 8px; bottom: auto; }
+}

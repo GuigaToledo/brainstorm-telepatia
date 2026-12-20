@@ -1071,7 +1071,10 @@
   // Com o chat aberto e alguma imagem na mesa, os vídeos ficam ao lado da conversa.
   function layout() {
     const chatting = !!T.chatUi.channel;
-    const split = !!room && chatting && !!$('grid').querySelector('.tile.has-video');
+    const split = !!room && chatting && (theater || !!$('grid').querySelector('.tile.has-video'));
+    // Na tela cheia o chat fica ao lado enquanto estiver aberto.
+    document.body.classList.toggle('theater-chat', theater && chatting);
+    $('theater-chat').classList.toggle('active', chatting);
     $('main').classList.toggle('split', split);
     $('call').hidden = !room || (chatting && !split);
   }
@@ -1199,8 +1202,8 @@
     solo = id || null;
     if (!theater) {
       theater = true;
-      T.chatUi.open(null);
       document.body.classList.add('theater');
+      layout();
       if (window.desktopApp && window.desktopApp.fullWindow) window.desktopApp.fullWindow(true).catch(() => {});
       else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
       if (native && native.setImmersive) native.setImmersive(true);
@@ -1214,6 +1217,7 @@
     theater = false;
     solo = null;
     document.body.classList.remove('theater', 'idle');
+    layout();
     if (window.desktopApp && window.desktopApp.fullWindow) window.desktopApp.fullWindow(false).catch(() => {});
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (native && native.setImmersive) native.setImmersive(false);
@@ -1242,11 +1246,13 @@
     $('theater-next').addEventListener('click', () => cycle(1));
     $('theater-all').addEventListener('click', () => { solo = null; paintTheater(); });
     $('theater-exit').addEventListener('click', exitTheater);
+    $('theater-chat').addEventListener('click', () => T.chatUi.open(T.chatUi.channel ? null : 'geral'));
     ['pointermove', 'pointerdown'].forEach((n) => window.addEventListener(n, () => theater && wakeBar()));
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && theater && !native) exitTheater(); });
     window.addEventListener('keydown', (e) => {
       if (!theater) return;
       if (e.key === 'Escape') exitTheater();
+      else if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; // escrevendo no chat
       else if (e.key === 'ArrowLeft') cycle(-1);
       else if (e.key === 'ArrowRight') cycle(1);
       else if (e.key.toLowerCase() === 't') { solo = null; paintTheater(); }
