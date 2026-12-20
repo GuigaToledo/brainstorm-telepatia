@@ -1,6 +1,6 @@
 // Registros: guarda o que acontece (erros, conexões, câmera, qualidade) para investigar problemas.
 // Ficam só neste aparelho; no programa de Windows também vão para um arquivo.
-// Não guarda o código da mesa, mensagens do chat nem endereços de internet.
+// Não guarda o código da sala, mensagens do chat nem endereços de internet.
 (function () {
   const T = (window.Telepatia = window.Telepatia || {});
   const KEY = 'brainstorm-telepatia-registros';
@@ -19,7 +19,7 @@
     return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
   };
 
-  // Tira endereços de internet e códigos de mesa de qualquer texto.
+  // Tira endereços de internet e códigos de sala de qualquer texto.
   const scrub = (text) => String(text)
     .replace(/sala=[^&\s"']+/g, 'sala=***')
     .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, 'x.x.x.x')

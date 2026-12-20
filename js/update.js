@@ -1,6 +1,6 @@
 // Aviso de atualização: confere version.json a cada minuto e mostra "Precisa atualizar".
 // Nada acontece sozinho: só quando a pessoa toca no botão.
-// Site: recarrega e volta para a mesma mesa. Aplicativos: baixam e instalam a versão nova.
+// Site: recarrega e volta para a mesma sala. Aplicativos: baixam e instalam a versão nova.
 (function () {
   const T = (window.Telepatia = window.Telepatia || {});
   const $ = (id) => document.getElementById(id);
@@ -108,7 +108,7 @@
     const app = pending.kind === 'app';
     $('update-text').textContent = app
       ? 'Precisa atualizar o aplicativo.'
-      : 'Precisa atualizar. Você volta para a mesma mesa.';
+      : 'Precisa atualizar. Você volta para a mesma sala.';
     $('update-now').hidden = false;
     $('update-now').textContent = 'Atualizar';
   }

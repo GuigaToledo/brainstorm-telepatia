@@ -1,4 +1,4 @@
-// Música da mesa: fila compartilhada, comandos pelo chat e players oficiais de cada serviço.
+// Música da sala: fila compartilhada, comandos pelo chat e players oficiais de cada serviço.
 // Cada aparelho toca a música no próprio player, todos no mesmo ponto.
 (function () {
   const T = (window.Telepatia = window.Telepatia || {});

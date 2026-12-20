@@ -72,7 +72,7 @@
       if (!valid) throw new Error('O Google devolveu um login inválido.');
       profile = {
         id: claims.sub,
-        name: String(claims.name || claims.email || 'Aventureiro').slice(0, 32),
+        name: String(claims.name || claims.email || 'Amigo').slice(0, 32),
         email: String(claims.email || ''),
         photo: safePhoto(claims.picture),
       };

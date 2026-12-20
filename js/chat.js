@@ -1,4 +1,4 @@
-// Chat da mesa: canais, mensagens e arquivos trocados direto entre os participantes.
+// Chat da sala: canais, mensagens e arquivos trocados direto entre os participantes.
 // Não há servidor: cada aparelho guarda o histórico e repassa a quem chega.
 (function () {
   const T = (window.Telepatia = window.Telepatia || {});
@@ -68,18 +68,13 @@
       id: m.id,
       channel: channelName(m.channel),
       author: text(m.author, 40),
-      name: text(m.name, 32) || 'Aventureiro',
+      name: text(m.name, 32) || 'Amigo',
       photo: text(m.photo, 300),
       at: Math.min(Number(m.at) || Date.now(), Date.now() + 60000),
       text: text(m.text, 4000),
     };
     if (m.deleted) return Object.assign(msg, { deleted: true, text: '' });
-    // Rolagem de dados (ver dice.js): só entra se estiver bem formada.
-    if (m.roll) {
-      const roll = T.Dice && T.Dice.cleanRoll(m.roll);
-      if (!roll) return null;
-      msg.roll = roll;
-    }
+    if (m.roll) return null; // rolagem de uma versão com dados: não existe mais aqui
     if (m.file && /^[a-f0-9]{8,40}$/.test(m.file.id)) {
       msg.file = {
         id: m.file.id,
@@ -153,32 +148,18 @@
       return id;
     }
 
-    // Rolagem oculta que foi revelada: mesmo autor, mesmo compromisso, agora com o segredo.
-    static _revealOf(old, msg) {
-      return !!(old.roll && msg.roll && !old.roll.s1 && msg.roll.s1 && msg.roll.commit === old.roll.commit
-        && msg.author === old.author && msg.channel === old.channel);
-    }
-
     _store(msg) {
       const old = this.messages.get(msg.id);
-      // Rolagens são o registro da mesa: não se apagam; só a oculta pode ser revelada.
-      if (old && old.roll) {
-        if (!Chat._revealOf(old, msg)) return false;
-        msg = Object.assign({}, msg, { at: old.at });
-      } else if (old && !old.deleted && msg.roll && msg.author === old.author) {
-        // A rolagem chegou antes como texto (repassada por uma versão antiga do app): fica a completa.
-        msg = Object.assign({}, msg, { at: old.at });
-      } else if (old && (old.deleted || !msg.deleted)) return false;
+      if (old && (old.deleted || !msg.deleted)) return false;
       this.messages.set(msg.id, msg);
       this.addChannel(msg.channel, false);
       dbRun('messages', 'readwrite', (s) => s.put({ room: this.room, ...msg }));
       return true;
     }
 
-    async send(channel, { body = '', blob = null, fileName = '', voice = false, name, photo, id = null, roll = null }) {
+    async send(channel, { body = '', blob = null, fileName = '', voice = false, name, photo, id = null }) {
       await this.ready;
       const msg = { id: id || randomId(), channel, author: this.me, name, photo, at: Date.now(), text: body };
-      if (roll) msg.roll = roll;
       if (blob) {
         if (blob.size > MAX_FILE) throw new Error('Arquivo grande demais: o limite é 100 MB.');
         msg.file = { id: randomId(), name: fileName || 'arquivo', type: blob.type, size: blob.size, voice };
@@ -193,19 +174,9 @@
       this.events.onChange();
     }
 
-    // Troca uma mensagem minha já enviada (hoje: revelar uma rolagem oculta).
-    update(msg) {
-      const ok = clean(msg);
-      if (!ok || ok.author !== this.me || !this._store(ok)) return false;
-      this._broadcast({ t: 'msg', msg: ok });
-      this.events.onMessage(ok, true);
-      this.events.onChange();
-      return true;
-    }
-
     remove(id) {
       const old = this.messages.get(id);
-      if (!old || old.author !== this.me || old.roll) return;
+      if (!old || old.author !== this.me) return;
       const gone = clean({ ...old, deleted: true });
       this._store(gone);
       this._broadcast({ t: 'msg', msg: gone });

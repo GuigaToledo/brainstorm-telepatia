@@ -13,7 +13,7 @@
   const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
   // Endereços alternativos, usados nas tentativas seguintes de quem não conectou.
   const MORE_STUN = [{ urls: ['stun:stun1.l.google.com:19302', 'stun:stun.nextcloud.com:443', 'stun:global.stun.twilio.com:3478'] }];
-  const LOST_AFTER = 30000;   // sem sinal de vida no servidor e sem ligação: caiu, sai da mesa
+  const LOST_AFTER = 30000;   // sem sinal de vida no servidor e sem ligação: caiu, sai da sala
   const RETRY_AFTER = 6000;   // sem conectar: tenta de outro jeito (e não desiste)
   const PATIENCE = [6000, 8000, 11000, 7000]; // tempo de cada tentativa, em rodízio
   const SERVER_VOICE_AFTER = 7000; // sem nenhum caminho: a voz vai pelo servidor
@@ -126,7 +126,7 @@
       if (this.closed) return;
       this.topic = topic;
       this.key = key;
-      this.events.onStatus('Procurando a mesa…', false);
+      this.events.onStatus('Procurando a sala…', false);
       BROKERS.forEach((url) => {
         const client = mqtt.connect(url, {
           clientId: 'tv_' + randomId(),
@@ -138,7 +138,7 @@
         client.on('connect', () => {
           client.subscribe(topic, { qos: 1 }, (err) => {
             if (err || this.closed) return;
-            this.events.onStatus('Na mesa', true);
+            this.events.onStatus('Na sala', true);
             this._send({ t: 'hello', turn: this.turn });
           });
         });
@@ -153,7 +153,7 @@
         this.clients.push(client);
       });
       this.timer = setInterval(() => this._tick(), 1000);
-      // Avisa a mesa na hora quando a tela apaga, o app vai para trás ou a rede troca.
+      // Avisa a sala na hora quando a tela apaga, o app vai para trás ou a rede troca.
       this._onDevice = () => !this.closed && this._ping();
       document.addEventListener('visibilitychange', this._onDevice);
       if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', this._onDevice);
@@ -303,7 +303,7 @@
 
     _createPeer(id, name) {
       const peer = {
-        id, name: String(name || 'Aventureiro').slice(0, 32),
+        id, name: String(name || 'Amigo').slice(0, 32),
         offerer: this.id > id,
         since: Date.now(),
         lastSeen: Date.now(),
@@ -523,7 +523,7 @@
     _tick() {
       this.ticks++;
       const now = Date.now();
-      // Há gente na mesa mas o servidor ficou mudo: abre as conexões com ele de novo.
+      // Há gente na sala mas o servidor ficou mudo: abre as conexões com ele de novo.
       if (this.peers.size && now - this.heardAt > 15000 && now - this.revivedAt > 20000) this._reviveServers();
       if (this.ticks % 3 === 1) {
         this._ping();
@@ -636,7 +636,7 @@
       });
     }
 
-    // Retransmissor preenchido durante a chamada: avisa a mesa e tenta de novo quem não conectou.
+    // Retransmissor preenchido durante a chamada: avisa a sala e tenta de novo quem não conectou.
     setTurn(servers) {
       this.turn = servers.filter(isTurn);
       this.iceServers = STUN.concat(this.turn, this.iceServers.filter((s) => isTurn(s) && !this.turn.some((t) => t.urls === s.urls)));

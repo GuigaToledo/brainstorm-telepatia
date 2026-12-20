@@ -54,7 +54,7 @@
       const priority = (a) => (/spotify|deezer|chrome|msedge|firefox|opera|brave|vlc|music|tidal|foobar/i.test(a.name) ? 0 : 1);
       $('app-picker-list').replaceChildren(
         ...list.sort((a, b) => priority(a) - priority(b)).map((a) => item(a.name, a.title, { mode: 'include', pid: a.pid, name: a.name })),
-        item('Todo o som do computador', 'Tudo o que estiver tocando, menos as vozes da mesa', { mode: 'exclude', pid: 0, name: 'Computador' }),
+        item('Todo o som do computador', 'Tudo o que estiver tocando, menos as vozes da sala', { mode: 'exclude', pid: 0, name: 'Computador' }),
       );
       $('app-picker-cancel').onclick = () => done(null);
       box.hidden = false;

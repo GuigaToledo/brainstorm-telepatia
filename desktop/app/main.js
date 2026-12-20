@@ -170,7 +170,7 @@ async function chooseScreen(request, callback) {
     const source = sources.find((s) => s.id === id);
     screenSound = null;
     if (source && sound) {
-      // O som não vem do Windows inteiro: só do programa da janela (ou do computador sem as vozes da mesa).
+      // O som não vem do Windows inteiro: só do programa da janela (ou do computador sem as vozes da sala).
       const window = /^window:(\d+):/.exec(source.id);
       if (!window) screenSound = { mode: 'exclude', pid: 0, name: 'Computador' };
       else {

@@ -22,7 +22,7 @@ public class CallService extends Service {
                 PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setContentTitle("Brainstorm Telepatia")
-                .setContentText("Você está na mesa. Toque para voltar.")
+                .setContentText("Você está na sala. Toque para voltar.")
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentIntent(open)
                 .setOngoing(true)

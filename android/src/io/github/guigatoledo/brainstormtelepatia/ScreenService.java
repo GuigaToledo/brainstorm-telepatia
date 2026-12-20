@@ -101,7 +101,7 @@ public class ScreenService extends Service {
         PendingIntent back = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setContentTitle("Brainstorm Telepatia")
-                .setContentText("Compartilhando com a mesa. Toque para voltar.")
+                .setContentText("Compartilhando com a sala. Toque para voltar.")
                 .setSmallIcon(android.R.drawable.ic_menu_share)
                 .setContentIntent(back)
                 .setOngoing(true)
@@ -197,7 +197,7 @@ public class ScreenService extends Service {
     }
 
     // ---------- som dos outros aplicativos (Android 10 ou mais novo) ----------
-    @SuppressLint("MissingPermission") // a permissão de microfone já foi dada ao entrar na mesa
+    @SuppressLint("MissingPermission") // a permissão de microfone já foi dada ao entrar na sala
     private void startSound() {
         if (soundOn) return;
         if (Build.VERSION.SDK_INT < 29) {
@@ -209,7 +209,7 @@ public class ScreenService extends Service {
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
                 .addMatchingUsage(AudioAttributes.USAGE_GAME)
                 .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                .excludeUid(android.os.Process.myUid()) // nunca o som da própria mesa
+                .excludeUid(android.os.Process.myUid()) // nunca o som da própria sala
                 .build();
         sound = new AudioRecord.Builder()
                 .setAudioFormat(new AudioFormat.Builder()

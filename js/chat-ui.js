@@ -9,7 +9,7 @@
 
   let api;           // funções que o app fornece
   let chat = null;
-  let current = null; // canal aberto (null = tela da mesa de vídeo)
+  let current = null; // canal aberto (null = tela da sala de vídeo)
   const unread = new Map();
   const urls = new Map();   // arquivo -> endereço local
   const nodes = new Map();  // mensagem -> elemento
@@ -101,15 +101,12 @@
       button.disabled = true;
     } else {
       button.textContent = 'Baixar';
-      button.title = 'Alguém que tenha o arquivo precisa estar na mesa';
+      button.title = 'Alguém que tenha o arquivo precisa estar na sala';
       button.addEventListener('click', () => chat.want(file));
     }
     line.append(button);
     box.append(line);
   }
-
-  // Muda quando a mensagem é trocada (rolagem oculta revelada): o elemento é refeito.
-  const versionOf = (msg) => (msg.roll ? (msg.roll.s1 ? 'r1' : 'r0') : '');
 
   function messageNode(msg) {
     const node = el('div', 'msg');
@@ -122,7 +119,7 @@
     head.append(el('strong', null, msg.name), el('time', null, when.toLocaleString('pt-BR', today
       ? { hour: '2-digit', minute: '2-digit' }
       : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })));
-    if (msg.author === chat.me && !msg.roll) {
+    if (msg.author === chat.me) {
       const del = el('button', 'link msg-del', 'apagar');
       del.type = 'button';
       let armed = 0;
@@ -135,11 +132,7 @@
       head.append(del);
     }
     body.append(head);
-    node.dataset.v = versionOf(msg);
-    if (msg.roll && T.diceUi) {
-      node.classList.add('roll');
-      body.append(T.diceUi.rollCard(msg, false));
-    } else if (msg.text) body.append(rich(msg.text));
+    if (msg.text) body.append(rich(msg.text));
     if (msg.file) {
       const box = el('div', 'attachment');
       box.dataset.file = msg.file.id;
@@ -165,7 +158,6 @@
     let previous = null;
     messages.forEach((m) => {
       let node = nodes.get(m.id);
-      if (node && node.dataset.v !== versionOf(m)) { node.remove(); node = null; }
       if (!node) nodes.set(m.id, (node = messageNode(m)));
       const expected = previous ? previous.nextSibling : list.firstChild;
       if (node !== expected) list.insertBefore(node, expected);
@@ -223,10 +215,6 @@
   const OVERLAY_AGE = 30 * 60 * 1000; // conversa antiga não cobre o vídeo
 
   function overlayText(msg) {
-    if (msg.roll) {
-      const title = msg.roll.title ? `${msg.roll.title}: ` : '';
-      return `🎲 ${title}${msg.roll.results ? msg.roll.total : 'rolagem oculta'}`;
-    }
     if (msg.text) return msg.text;
     if (!msg.file) return '';
     return msg.file.voice ? '🎤 mensagem de voz' : `📎 ${msg.file.name}`;
@@ -377,9 +365,8 @@
 
   function start(roomCode, extra = {}) {
     chat = new T.Chat(roomCode, {
-      onChange: () => { renderChannels(); renderMessages(); overlay(); if (T.diceUi) T.diceUi.refresh(); },
+      onChange: () => { renderChannels(); renderMessages(); overlay(); },
       onMessage: (msg, live) => {
-        if (live && msg.roll && T.diceUi) T.diceUi.live(msg);
         if (live && msg.author !== chat.me && (current !== msg.channel || document.hidden)) {
           unread.set(msg.channel, (unread.get(msg.channel) || 0) + 1);
           renderChannels();

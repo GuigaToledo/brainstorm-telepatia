@@ -48,7 +48,7 @@
   let capturingKey = false;
   let wakeLock = null;
   let resumeId = '';       // sessão anterior, quando a página reiniciou para atualizar
-  let resumeStart = 0;     // desde quando a mesa estava em chamada
+  let resumeStart = 0;     // desde quando a sala estava em chamada
   const audios = new Map();   // id do participante -> <audio>
   const tiles = new Map();    // id -> elemento do quadro
   const watching = new Set(); // participantes cuja transmissão de tela eu abri
@@ -56,12 +56,12 @@
 
   // ---------- utilidades ----------
   let toastTimer;
-  function toast(text) {
+  function toast(text, time = 3500) {
     const el = $('toast');
     el.textContent = text;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+    toastTimer = setTimeout(() => el.classList.remove('show'), time);
   }
 
   function explain(err, what) {
@@ -88,7 +88,7 @@
   }
 
   function newCode() {
-    const words = ['dragao', 'grifo', 'taverna', 'runa', 'espada', 'elfo', 'anao', 'orc', 'bardo', 'mago', 'torre', 'lobo', 'coruja', 'calice', 'dado', 'mapa'];
+    const words = ['gato', 'panda', 'pizza', 'praia', 'cafe', 'lua', 'sol', 'pipa', 'coruja', 'lobo', 'manga', 'coco', 'sofa', 'violao', 'nuvem', 'mapa'];
     const rnd = crypto.getRandomValues(new Uint32Array(3));
     // 14 letras sorteadas (70 bits): o código é a senha da sala
     const tail = Array.from(crypto.getRandomValues(new Uint8Array(14)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
@@ -216,6 +216,17 @@
 
   let openedMic = null; // id pedido na última abertura
 
+  // Entradas que gravam o som do próprio computador: o jogo ou a música iriam junto com a voz.
+  const PC_SOUND = /stereo ?mix|mixagem est[eé]reo|mistura est[eé]reo|what u hear|o que voc[eê] ouve|wave ?out|loopback|voicemeeter|vb-audio|cable output|monitor of/i;
+  let warnedMic = '';
+  function warnPcSound(label) {
+    const bad = PC_SOUND.test(label || '');
+    const text = bad ? `Atenção: "${label}" pode mandar o som do computador (jogo, música) junto com a sua voz. Escolha o seu microfone.` : '';
+    $('mic-warning').textContent = text;
+    if (bad && warnedMic !== label) toast(text, 9000);
+    warnedMic = bad ? label : '';
+  }
+
   async function openMic() {
     await refreshDevices();
     const chosen = nativeChoice();
@@ -230,6 +241,7 @@
     if (room) render(); // refaz o caminho das vozes
     setTimeout(showRoute, 800);
     await refreshDevices(); // agora o navegador mostra os nomes
+    warnPcSound(chosen ? '' : mic.label);
     setTimeout(applyNativeOutput, 700);
     $('channel-note').textContent = chosen ? 'Neste modo a entrada é de 1 canal.' : mic.channels > 1
       ? 'Entrada com 2 canais detectada.'
@@ -590,7 +602,7 @@
     row.querySelector('.member-name').textContent = mine ? 'Música (você)' : `Música (${owner})`;
   }
 
-  // ---------- mesa ----------
+  // ---------- sala ----------
   // Aceita um ou vários endereços, separados por vírgula ou espaço.
   function iceServers() {
     const t = cfg.turn;
@@ -620,7 +632,6 @@
       const chat = T.chatUi.start(code, { onPeer: (id) => T.music.hello(id), onOther: (id, data) => {
         if (data.t === 'music') T.music.receive(data);
         else if (String(data.t).startsWith('replay')) T.recovery.receive(id, data);
-        else if (String(data.t).startsWith('dice-')) T.diceNet.receive(id, data);
       } });
       room = new T.Room(code, {
         name,
@@ -649,7 +660,7 @@
       room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos });
       history.replaceState(null, '', '#sala=' + encodeURIComponent(code));
       showCall(true);
-      T.log('mesa', 'entrou', { camera: cfg.quality, modo: cfg.mode, eco: cfg.echo, ruido: cfg.noise, ganho: cfg.agc, antimicrofonia: cfg.antiFeedback });
+      T.log('sala', 'entrou', { camera: cfg.quality, modo: cfg.mode, eco: cfg.echo, ruido: cfg.noise, ganho: cfg.agc, antimicrofonia: cfg.antiFeedback });
       await room.join();
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { /* opcional */ }
     } catch (err) {
@@ -661,11 +672,10 @@
   }
 
   function leave() {
-    if (room) T.log('mesa', 'saiu');
+    if (room) T.log('sala', 'saiu');
     exitTheater();
     stopScreen();
     stopAppAudio();
-    T.diceUi.reset();
     T.chatUi.stop();
     T.music.reset();
     T.recovery.reset();
@@ -1045,7 +1055,7 @@
     $('me-name').textContent = name;
     paintAvatar($('me-avatar'), name, myPhoto());
     const key = cfg.pttKey.replace(/^Key|^Digit/, '');
-    $('me-mode').textContent = !room ? 'fora da mesa' : { voice: 'detecção de voz', ptt: `aperte ${key} para falar`, open: 'microfone aberto' }[cfg.mode];
+    $('me-mode').textContent = !room ? 'fora da sala' : { voice: 'detecção de voz', ptt: `aperte ${key} para falar`, open: 'microfone aberto' }[cfg.mode];
     $('ptt-btn').hidden = cfg.mode !== 'ptt';
     if (!room) return;
 
@@ -1104,7 +1114,7 @@
     layout();
   }
 
-  // Com o chat aberto e alguma imagem na mesa, os vídeos ficam ao lado da conversa.
+  // Com o chat aberto e alguma imagem na sala, os vídeos ficam ao lado da conversa.
   function layout() {
     const chatting = !!T.chatUi.channel;
     const split = !!room && chatting && (theater || !!$('grid').querySelector('.tile.has-video, .tile.closed'));
@@ -1155,7 +1165,7 @@
     render();
   }, 2000);
 
-  // Tempo de chamada da mesa (conta desde que o primeiro de vocês entrou).
+  // Tempo de chamada da sala (conta desde que o primeiro de vocês entrou).
   function callTime() {
     if (!room || !room.tableStart) return '';
     const s = Math.max(0, Math.floor((Date.now() - room.tableStart) / 1000));
@@ -1195,7 +1205,7 @@
         cfg.rooms = cfg.rooms.filter((r) => r !== code);
         save();
         renderRail();
-        toast('Mesa removida da lista.');
+        toast('Sala removida da lista.');
       });
       return b;
     }));
@@ -1206,7 +1216,7 @@
     if (native) return native.share(link);
     navigator.clipboard.writeText(link)
       .then(() => toast('Link de convite copiado!'))
-      .catch(() => toast('Código da mesa: ' + cfg.room));
+      .catch(() => toast('Código da sala: ' + cfg.room));
   }
 
   // ---------- tela cheia: todas as telas juntas ou uma de cada vez ----------
@@ -1556,7 +1566,7 @@
     paintAvatar,
     outputId: () => outId(),
     command: async (body) => { const reply = await T.music.command(body); if (reply) T.chatUi.notice(reply); },
-    identity: () => ({ name: cfg.name || 'Aventureiro', photo: myPhoto() }),
+    identity: () => ({ name: cfg.name || 'Amigo', photo: myPhoto() }),
     // Durante a gravação o microfone da chamada fica mudo, para os amigos não ouvirem o recado ao vivo.
     recordingStream: async () => {
       if (!mic.raw) await openMic();
@@ -1567,21 +1577,12 @@
       return { stream: source.stream, stop: () => { source.stop(); muted = was; afterVoiceToggle(); } };
     },
   });
-  T.diceUi.init({
-    toast,
-    paintAvatar,
-    identity: () => ({ name: cfg.name || 'Aventureiro', photo: myPhoto() }),
-    chat: () => T.chatUi.chat,
-    selfId: () => (room ? room.id : ''),
-    peerName: (id) => { const p = room && room.peers.get(id); return p ? p.name : 'Aventureiro'; },
-    notice: (text) => T.chatUi.notice(text),
-  });
   T.music.init({
     toast,
     notice: (text) => T.chatUi.notice(text),
     inCall: () => !!room,
     me: () => (T.chatUi.chat ? T.chatUi.chat.me : ''),
-    myName: () => cfg.name || 'Aventureiro',
+    myName: () => cfg.name || 'Amigo',
     send: (data) => T.chatUi.chat && T.chatUi.chat.peers.forEach((_, id) => T.chatUi.chat.sendTo(id, data)),
     sendTo: (id, data) => T.chatUi.chat && T.chatUi.chat.sendTo(id, data),
     outputId: () => outId(),
@@ -1671,13 +1672,13 @@
 
   // ---------- aviso de atualização ----------
   T.update.init({
-    // O que guardar para voltar à mesa depois que a pessoa tocar em "Atualizar".
+    // O que guardar para voltar à sala depois que a pessoa tocar em "Atualizar".
     snapshot: () => (room ? {
       room: cfg.room, name: cfg.name, id: room.id, tableStart: room.tableStart, muted, deaf, cam: !!camStream, channel: T.chatUi.channel,
       music: T.music.state, mini: document.body.classList.contains('mini'),
     } : null),
   });
-  // Volta para a mesa depois de atualizar.
+  // Volta para a sala depois de atualizar.
   const resume = T.update.takeResume();
   if (resume && resume.room && resume.name) {
     resumeId = resume.id || '';
@@ -1694,7 +1695,7 @@
       if (resume.channel) T.chatUi.open(resume.channel);
       if (resume.mini) T.setMini(true);
       if (resume.cam) await toggleCamera();
-      toast('Atualizado! Você voltou para a mesa.');
+      toast('Atualizado! Você voltou para a sala.');
     });
   }
 

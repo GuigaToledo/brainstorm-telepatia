@@ -15,7 +15,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("Brainstorm Telepatia - captura de som")]
 [assembly: AssemblyProduct("Brainstorm Telepatia")]
 [assembly: AssemblyCompany("GuigaToledo")]
-[assembly: AssemblyDescription("Captura o som do programa escolhido para transmitir na mesa")]
+[assembly: AssemblyDescription("Captura o som do programa escolhido para transmitir na sala")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 [ComImport, Guid("94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

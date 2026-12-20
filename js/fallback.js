@@ -1,5 +1,5 @@
 // Último recurso: quando não há ligação direta nem um amigo para repassar,
-// a voz vai pelo servidor de encontro (cifrada com o código da mesa), em alta qualidade.
+// a voz vai pelo servidor de encontro (cifrada com o código da sala), em alta qualidade.
 // Os pedaços são numerados, recolocados em ordem e tocados em sequência, com folga contra atrasos.
 (function () {
   const T = (window.Telepatia = window.Telepatia || {});

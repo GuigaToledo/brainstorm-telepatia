@@ -696,7 +696,7 @@ public class MainActivity extends Activity {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_TEXT, text);
-            startActivity(Intent.createChooser(send, "Convidar para a mesa").addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION));
+            startActivity(Intent.createChooser(send, "Convidar para a sala").addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION));
         }
 
         @JavascriptInterface
