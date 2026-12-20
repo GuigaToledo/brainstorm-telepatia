@@ -11,7 +11,7 @@
     inGain: 100, outVol: 100, channel: 'mix',
     mode: 'voice', threshold: -50, pttKey: 'Space', androidOut: '', androidMic: '',
     echo: true, noise: true, agc: true,
-    quality: '720', mirror: true, screenQuality: '1080', phoneTuned: false,
+    quality: '720', mirror: true, miniChat: false, camPos: { x: 0.02, y: 0.04 }, screenQuality: '1080', phoneTuned: false,
     turn: { url: '', user: '', pass: '' },
     volumes: {}, musicVol: 40, youtubeKey: '', buffer: 200, autoReplay: false, antiFeedback: true,
   };
@@ -645,7 +645,7 @@
       resumeStart = 0;
       room.audioTrack = mic.track;
       room.buffer = cfg.buffer;
-      room.setState({ muted: muted || deaf, deaf, photo: myPhoto() });
+      room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos });
       history.replaceState(null, '', '#sala=' + encodeURIComponent(code));
       showCall(true);
       T.log('mesa', 'entrou', { camera: cfg.quality, modo: cfg.mode, eco: cfg.echo, ruido: cfg.noise, ganho: cfg.agc, antimicrofonia: cfg.antiFeedback });
@@ -691,13 +691,13 @@
   function showCall(inCall, keepNative) {
     $('app').classList.toggle('in-call', inCall);
     $('lobby').hidden = inCall;
-    $('call').hidden = !inCall || !!T.chatUi.channel;
     $('status').hidden = !inCall;
     $('copy-link').hidden = !inCall;
     $('side-empty').hidden = inCall;
     $('side-title').textContent = inCall ? cfg.room : 'Brainstorm Telepatia';
     renderRail();
     render();
+    layout();
     T.music.render();
     if (native && !keepNative) {
       native.setInCall(inCall);
@@ -896,7 +896,81 @@
     const tile = tiles.get(id);
     const row = rows.get(id);
     if (tile) tile.classList.toggle('speaking', on);
+    const pip = tiles.get(id + SCREEN) && tiles.get(id + SCREEN).querySelector('.cam-pip');
+    if (pip) pip.classList.toggle('speaking', on);
     if (row) row.classList.toggle('speaking', on);
+  }
+
+  // Quem transmite a tela com a câmera ligada aparece como numa live: a câmera pequena sobre a tela.
+  // A posição escolhida por quem transmite vale para todos; cada um pode mover só na própria tela.
+  const movedPips = new Map(); // quadro da tela -> posição que eu escolhi para a câmera de um amigo
+  const unit = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+
+  function placePip(pip, pos) {
+    const x = unit(pos.x) * 100;
+    const y = unit(pos.y) * 100;
+    pip.style.left = x + '%';
+    pip.style.top = y + '%';
+    pip.style.transform = `translate(${-x}%, ${-y}%)`;
+  }
+
+  function makePip(screenId, mine) {
+    const pip = el('div', 'cam-pip');
+    pip.title = 'Arraste para mudar de lugar';
+    const video = el('video');
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = true;
+    pip.append(video);
+    let drag = null;
+    pip.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const box = pip.getBoundingClientRect();
+      drag = { dx: e.clientX - box.left, dy: e.clientY - box.top, pos: null };
+      pip.setPointerCapture(e.pointerId);
+    });
+    pip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const area = pip.parentElement.getBoundingClientRect();
+      drag.pos = {
+        x: unit((e.clientX - drag.dx - area.left) / Math.max(1, area.width - pip.offsetWidth)),
+        y: unit((e.clientY - drag.dy - area.top) / Math.max(1, area.height - pip.offsetHeight)),
+      };
+      placePip(pip, drag.pos);
+    });
+    const drop = () => {
+      const pos = drag && drag.pos;
+      drag = null;
+      if (!pos) return;
+      if (!mine) { movedPips.set(screenId, pos); return; }
+      cfg.camPos = pos;
+      save();
+      if (room) room.setState({ camPos: pos });
+    };
+    pip.addEventListener('pointerup', drop);
+    pip.addEventListener('pointercancel', drop);
+    ['click', 'dblclick'].forEach((n) => pip.addEventListener(n, (e) => e.stopPropagation()));
+    pip.dragging = () => !!drag;
+    return pip;
+  }
+
+  function paintCamPip(id, track, mine, pos) {
+    const screenId = id + SCREEN;
+    const screenTile = tiles.get(screenId);
+    const own = tiles.get(id);
+    const show = !!(screenTile && track);
+    if (own) own.classList.toggle('merged', show);
+    let pip = screenTile && screenTile.querySelector('.cam-pip');
+    if (!show) { if (pip) pip.remove(); return; }
+    if (!pip) screenTile.appendChild((pip = makePip(screenId, mine)));
+    const video = pip.querySelector('video');
+    const current = video.srcObject && video.srcObject.getVideoTracks()[0];
+    if (current !== track) video.srcObject = new MediaStream([track]);
+    if (video.paused) video.play().catch(() => {});
+    pip.classList.toggle('mirror', mine && cfg.mirror);
+    if (!pip.dragging()) placePip(pip, movedPips.get(screenId) || pos || DEFAULTS.camPos);
+    if (focusedTile === id) focusedTile = screenId;
   }
 
   // Junta várias mudanças seguidas em um desenho só (setTimeout também funciona em segundo plano).
@@ -973,6 +1047,8 @@
       if (document.activeElement !== range) range.value = volumeFor(peer);
       range.nextSibling.textContent = range.value + '%';
     });
+    paintCamPip('me', camStream && camStream.getVideoTracks()[0], true, cfg.camPos);
+    room.peers.forEach((peer) => paintCamPip(peer.id, peer.state.cam && peer.video, false, peer.state.camPos));
     [tiles, rows].forEach((map) => map.forEach((node, id) => {
       if (!ids.has(id)) { node.remove(); map.delete(id); }
     }));
@@ -980,14 +1056,36 @@
       if (!ids.has(id)) { audio.srcObject = null; audios.delete(id); mic.dropVoice(id); }
     });
     if (focusedTile && !ids.has(focusedTile)) focusedTile = null;
-    const n = tiles.size;
+    const n = Array.from(tiles.values()).filter((t) => !t.classList.contains('merged')).length;
+    tiles.forEach((t, id) => t.classList.toggle('big', focusedTile === id));
     $('grid').classList.toggle('focused', !!focusedTile && n > 1);
     $('grid').style.setProperty('--cols', Math.ceil(Math.sqrt(n)));
     $('grid').style.setProperty('--cols-narrow', n > 3 ? 2 : 1);
     $('alone').hidden = room.peers.size > 0;
     $('grid').classList.toggle('has-others', room.peers.size > 0);
+    $('grid').classList.toggle('has-screen', !!$('grid').querySelector('.tile.screen:not(.me)'));
     paintTheater();
+    layout();
   }
+
+  // Com o chat aberto e alguma imagem na mesa, os vídeos ficam ao lado da conversa.
+  function layout() {
+    const chatting = !!T.chatUi.channel;
+    const split = !!room && chatting && !!$('grid').querySelector('.tile.has-video');
+    $('main').classList.toggle('split', split);
+    $('call').hidden = !room || (chatting && !split);
+  }
+  T.layout = layout;
+
+  // Chat por cima dos vídeos na janela pequena (só o texto).
+  function paintMiniChat() {
+    document.body.classList.toggle('mini-chat', !!cfg.miniChat);
+    $('mini-chat-toggle').classList.toggle('off', !cfg.miniChat);
+    $('mini-chat-toggle').setAttribute('aria-pressed', !!cfg.miniChat);
+    $('chk-mini-chat').checked = !!cfg.miniChat;
+    T.chatUi.overlay();
+  }
+  function setMiniChat(on) { cfg.miniChat = !!on; save(); paintMiniChat(); }
 
   // Voz pelo servidor, para quem não tem caminho nenhum até mim.
   T.fallback.init({
@@ -1078,7 +1176,7 @@
 
   // Na tela cheia valem os quadros com imagem; se ninguém tiver, valem todos.
   function watchable() {
-    const every = Array.from(tiles.keys());
+    const every = Array.from(tiles.keys()).filter((id) => !tiles.get(id).classList.contains('merged'));
     const withVideo = every.filter((id) => tiles.get(id).classList.contains('has-video'));
     return withVideo.length ? withVideo : every;
   }
@@ -1290,6 +1388,7 @@
     }));
     ['echo', 'noise', 'agc'].forEach((key) => on('chk-' + key, 'change', (t) => { cfg[key] = t.checked; reopenMic(); }));
     on('chk-mirror', 'change', (t) => { cfg.mirror = t.checked; render(); });
+    on('chk-mini-chat', 'change', (t) => setMiniChat(t.checked));
     on('sel-buffer', 'change', (t) => { cfg.buffer = Number(t.value); if (room) room.setBuffer(cfg.buffer); });
     on('chk-autoreplay', 'change', (t) => { cfg.autoReplay = t.checked; });
     on('chk-feedback', 'change', (t) => { cfg.antiFeedback = t.checked; applyMicConfig(); });
@@ -1573,13 +1672,23 @@
     return true;
   };
 
-  // Janela pequena (picture-in-picture no Android, janelinha flutuante no Windows): só os vídeos.
+  // Janela pequena (picture-in-picture no Android, janelinha flutuante no Windows): vídeos e, se ligado, o chat.
+  let chatBeforeMini = null;
   T.inCall = () => !!room;
   T.setMini = (on) => {
-    if (on) { exitTheater(); T.chatUi.open(null); }
+    const was = document.body.classList.contains('mini');
+    if (on) {
+      if (!was) chatBeforeMini = T.chatUi.channel;
+      exitTheater();
+      T.chatUi.open(null);
+    }
     document.body.classList.toggle('mini', !!on);
+    if (!on && was && chatBeforeMini && room) T.chatUi.open(chatBeforeMini);
     render();
+    paintMiniChat();
   };
+  $('mini-chat-toggle').addEventListener('click', () => setMiniChat(!cfg.miniChat));
+  paintMiniChat();
   $('mini-expand').addEventListener('click', () => window.open(location.origin + location.pathname + '#expandir'));
 
   // Android: microfone ou fone conectado ou retirado.

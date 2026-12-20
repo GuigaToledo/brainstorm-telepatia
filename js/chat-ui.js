@@ -215,6 +215,46 @@
     $('voice-channel').classList.toggle('active', !id);
     renderChannels();
     renderMessages();
+    if (T.layout) T.layout();
+  }
+
+  // ---------- chat por cima da janela pequena ----------
+  const OVERLAY_LINES = 8;
+  const OVERLAY_AGE = 30 * 60 * 1000; // conversa antiga não cobre o vídeo
+
+  function overlayText(msg) {
+    if (msg.roll) {
+      const title = msg.roll.title ? `${msg.roll.title}: ` : '';
+      return `🎲 ${title}${msg.roll.results ? msg.roll.total : 'rolagem oculta'}`;
+    }
+    if (msg.text) return msg.text;
+    if (!msg.file) return '';
+    return msg.file.voice ? '🎤 mensagem de voz' : `📎 ${msg.file.name}`;
+  }
+
+  function overlay() {
+    const box = $('mini-chat-list');
+    if (!document.body.classList.contains('mini') || !document.body.classList.contains('mini-chat')) return;
+    const since = Date.now() - OVERLAY_AGE;
+    const recent = chat ? Array.from(chat.messages.values())
+      .filter((m) => !m.deleted && m.at > since)
+      .sort((a, b) => a.at - b.at)
+      .slice(-OVERLAY_LINES) : [];
+    box.replaceChildren(...recent.map((m) => {
+      const line = el('div');
+      line.append(el('b', null, `${m.name}: `), overlayText(m));
+      return line;
+    }));
+  }
+
+  async function sendOverlay(e) {
+    e.preventDefault();
+    const input = $('mini-chat-input');
+    const body = input.value.trim();
+    if (!body || !chat) return;
+    input.value = '';
+    await chat.send('geral', { body, ...api.identity() });
+    if (api.command) api.command(body);
   }
 
   async function sendFiles(files) {
@@ -319,7 +359,8 @@
     $('record-send').addEventListener('click', () => stopRecording(true));
     $('chat-back').addEventListener('click', () => open(null));
     $('voice-channel').addEventListener('click', () => open(null));
-    $('open-chat').addEventListener('click', () => open(Array.from(unread.keys())[0] || 'geral'));
+    $('open-chat').addEventListener('click', () => open(current ? null : Array.from(unread.keys())[0] || 'geral'));
+    $('mini-chat-form').addEventListener('submit', sendOverlay);
     $('add-channel').addEventListener('click', () => {
       $('new-channel').hidden = !$('new-channel').hidden;
       $('new-channel-name').focus();
@@ -336,7 +377,7 @@
 
   function start(roomCode, extra = {}) {
     chat = new T.Chat(roomCode, {
-      onChange: () => { renderChannels(); renderMessages(); if (T.diceUi) T.diceUi.refresh(); },
+      onChange: () => { renderChannels(); renderMessages(); overlay(); if (T.diceUi) T.diceUi.refresh(); },
       onMessage: (msg, live) => {
         if (live && msg.roll && T.diceUi) T.diceUi.live(msg);
         if (live && msg.author !== chat.me && (current !== msg.channel || document.hidden)) {
@@ -365,8 +406,10 @@
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls.clear();
     $('chat-list').replaceChildren();
+    $('mini-chat-list').replaceChildren();
     $('chat').hidden = true;
     renderChannels();
+    if (T.layout) T.layout();
   }
 
   // Aviso que aparece só neste aparelho (respostas de comandos).
@@ -379,7 +422,7 @@
   }
 
   T.chatUi = {
-    init, start, stop, open, notice,
+    init, start, stop, open, notice, overlay,
     get channel() { return current; },
     get chat() { return chat; },
   };
